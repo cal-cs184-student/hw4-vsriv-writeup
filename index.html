@@ -28,7 +28,7 @@
 	<body>
 		<div class="container">
 		<h1>CS184/284A Fall 2026 Homework 4 Write-Up</h1>
-		<div style="text-align: center;">Names: </div>
+		<div style="text-align: center;">Names: Varun Srivastava</div>
 
 		<br>
 
@@ -42,13 +42,15 @@
 			<img src="assets/clothsim.png" alt="Cloth draped over sphere" style="width:70%"/>
 		</figure>
 
-		<!--
-		We've already added one heading per part, to make your write-up as navigable when grading. Please fit your write-up within these sections!
-		-->
-
 		<h2>Overview</h2>
-		Give a high-level overview of what you implemented in this homework. Think about what you've built as a whole. Share your thoughts on what interesting things you've learned from completing the homework.
-
+		In this homework I built a mass-spring cloth simulator from the ground up: a grid of point masses connected by structural, shearing, 
+		and bending springs, Verlet integration with damping and a Provot stretch limit, collisions with spheres and planes, and 
+		spatial-hashing self-collision. I then wrote GLSL shaders for diffuse, Blinn-Phong, texture, bump, displacement, and mirror (environment-mapped) 
+		rendering. What stood out most was how much believable cloth behavior comes from simple local rules, and how strongly parameters like 
+		ks, density, and damping interact, with the 10% Provot constraint, the simulation_steps scaling, and the spatial hash keeping everything 
+		stable and fast enough for real time. On the graphics side, it was interesting to see that bump mapping fakes detail only through 
+		normals while displacement actually moves geometry, so one depends on lighting tricks and the other on mesh resolution.
+		
 		<h2>Part 1: Masses and springs</h2>
 
 		<div style="display: flex; flex-direction: column; align-items: center;">
@@ -72,21 +74,92 @@
 
 		<h2>Part 2: Simulation via numerical integration</h2>
 
+		Here is the <code>pinned2.json</code> scene in its final resting position. 
+
 		<div style="display: flex; flex-direction: column; align-items: center;">
 			<table style="width: 100%; text-align: center; border-collapse: collapse;">
 			  <tr>
 				<td style="text-align: center;">
 				  <img src="assets/part2.png" width="400px"/>
-				  <figcaption>Caption goes here.</figcaption>
 				</td>
 			  </tr>
 			</table>
 		</div>
 
+		<br><br>
+		<b>KS: </b> We can vary the value of \(k_s\) to see how it affects the simulation. \(k_s\) represents how strongly the spring is pulling back
+		on the point masses. Under low \(k_s\), gravity is more powerful than the spring, stretching the cloth and causing it to sag a lot from it's pinned
+		points. At high values of \(k_s\), the cloth is stiff and holds it's shape, resulting in noticeably less sagging and stretching between the 
+		pinned points
+		<br><br>
+
+		<div style="display: flex; flex-direction: column; align-items: center;">
+			<table style="width: 100%; text-align: center; border-collapse: collapse;">
+			  <tr>
+				<td style="text-align: center;">
+				  <img src="assets/part2_ks50.png" width="400px"/>
+				  <figcaption>\(k_s = 50\)</figcaption>
+				</td>
+				<td style="text-align: center;">
+				  <img src="assets/part2.png" width="400px"/>
+				  <figcaption>Default Settings</figcaption>
+				</td>
+				<td style="text-align: center;">
+				  <img src="assets/part2_ks50000.png" width="400px"/>
+				  <figcaption>\(k_s = 50000\)</figcaption>
+				</td>
+			  </tr>
+			</table>
+		</div>
+
+		<br><br>
+		<b>Density: </b> By changing density, we can see that it acts in the opposite way as \(k_s\), as it sets the mass of each point mass, working
+		against the springs. At lower values, the springs outweight the mass, resulting in a stiffer cloth that sags less. At high density values, 
+		the mass outweighs the springs, causing the cloth to sag.
+		<br><br>
+
+		<div style="display: flex; flex-direction: column; align-items: center;">
+			<table style="width: 100%; text-align: center; border-collapse: collapse;">
+			  <tr>
+				<td style="text-align: center;">
+				  <img src="assets/part2_d1.png" width="400px"/>
+				  <figcaption>Density = \(1 g/cm^2\)</figcaption>
+				</td>
+				<td style="text-align: center;">
+				  <img src="assets/part1_shearing.png" width="400px"/>
+				  <figcaption>Default Settings</figcaption>
+				</td>
+				<td style="text-align: center;">
+				  <img src="assets/part2_d150.png" width="400px"/>
+				  <figcaption>Density = \(1500 g/cm^2\)</figcaption>
+				</td>
+			  </tr>
+			</table>
+		</div>
+
+		<br><br>
+		<b>Damping: </b> Damping affected the speed of the simulation, as it scales the velocity term in the Verlet update. As a result, it's hard to show
+		it's effects through still screenshots, and thus they were omitted. With a low dampling value, the cloth moves quickly, and has many bounces and 
+		swings as no energy is lost. At high damping values, the cloth moves slowly, as if it were moving through a something viscous, and as a result, it
+		has minimal swings and bounces.
+
 
 		<h2>Part 3: Handling collisions with other objects</h2>
 
-		
+		<b>Spheres: </b> For each point mass, I compute a vector from the sphere's center to the position of the point mass. If it's length is greater than
+		the radius, then there is no collision. Otherwise, the calculated vector is normalized, then scaled by the radius to get the tangent point. Using
+		this point, a correction vector is calculated, and is used to calculate the new position as <code>last_position + (1 - friction) * correction</code>. 
+		This collision algorithm is called for all point masses after the Verlet update.
+
+		<br><br>
+
+		The results of this are shown below, with varying values of \( k_s \). This variable sets how strongly the strings pull back towards their resting
+		length, with a higher \(k_s \) indicating the strings are pulling harder. This makes the cloth stiffer at higher values, and more droopy for lower
+		values, which can be shown in the simulation results below. With \(k_s = 500\), the cloth is very droopy, making many small folds and reaching 
+		far down. As \(k_s\) increases, the number of folds decrease, and the cloth holds it shape better, which is especially visible in the 
+		\(k_s = 50000 \) simulation, where the cloth only slightly deforms due to the sphere.
+
+		<br><br>
 
 		<div style="display: flex; flex-direction: column; align-items: center;">
 			<table style="width: 100%; text-align: center; border-collapse: collapse;">
@@ -106,6 +179,18 @@
 			  </tr>
 			</table>
 		</div>
+
+		<br><br>
+
+		<b>Planes: </b> I compute the dot product between the normal of the plane and the point mass. This is done with both <code>position</code>
+		and <code>last_position</code>. If they have the same sign, no collision occured. If the signs differ, we know the point mass crossed the plane.
+		The tangent point is the mass's position projected onto the plane. I offset it by SURFACE_OFFSET along the normal, toward the side the 
+		mass started on, so it doesn't land exactly on the plane and get flagged as a crossing again next step. 
+		The correction vector is that target minus last_position, and the new position is  <code>last_position + (1 - friction) * correction</code>, the same
+		as with the spheres.
+
+		<br><br>
+
 
 		<div style="display: flex; flex-direction: column; align-items: center;">
 			<table style="width: 100%; text-align: center; border-collapse: collapse;">

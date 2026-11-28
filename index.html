@@ -204,20 +204,42 @@
 
 
 		<h2>Part 4: Handling self-collisions</h2>
+
+
+		<b>Spatial Hashing</b>
+		Checking every pair of point masses is O(n²), so each time step I build a hash table that maps 3D boxes to the point masses inside them. 
+		hash_position divides space into boxes of size <code>w = 3 * width / num_width_points</code> by <code>h = 3 * height / num_height_points</code> 
+		by <code>t = max(w, h)</code>. 
+		It computes the integer box index along each axis with floor and combines the three indices into one number that serves as the key.
+		Distinct boxes can occasionally share a key because the key is a float, but that only adds a few extra candidate comparisons, since 
+		the real distance test follows. <code>build_spatial_map</code> clears the previous step's map (freeing its vectors) and then adds every 
+		point mass to the vector stored under the key of its current position.
+
+		<br><br>
+
+		<b>Self-collision response</b> For each point mass, self_collide looks up the other masses in its box. For each one that is not the mass 
+		itself and is closer than 2 * thickness, it computes a correction that pushes the mass directly away from the candidate by 
+		2 * thickness - distance, so the pair would end up exactly 2 * thickness apart. The final correction is the average of these pairwise 
+		corrections, divided by simulation_steps, which spreads the push over several sub-steps and avoids sudden jumps. Only the current mass 
+		is moved. The other mass gets its own turn when it is processed. In simulate, I build the map once per step after the Verlet update, call 
+		self_collide on every point mass, and then handle collisions with the primitives and apply the Provot constraint.
+
+		<br><br>
+
 		<div style="display: flex; flex-direction: column; align-items: center;">
 			<table style="width: 100%; text-align: center; border-collapse: collapse;">
 			  <tr>
 				<td style="text-align: center;">
 				  <img src="assets/part4_early.png" width="400px"/>
-				  <figcaption>Caption goes here.</figcaption>
+				  <figcaption>Starting Collision</figcaption>
 				</td>
 				<td style="text-align: center;">
 				  <img src="assets/part4_mid2.png" width="400px"/>
-				  <figcaption>Caption goes here.</figcaption>
+				  <figcaption>Midway</figcaption>
 				</td>
 				<td style="text-align: center;">
 				  <img src="assets/part4_end.png" width="400px"/>
-				  <figcaption>Caption goes here.</figcaption>
+				  <figcaption>Resting(ish)</figcaption>
 				</td>
 			  </tr>
 			</table>
@@ -225,8 +247,92 @@
 
 		<h2>Part 5: Shaders</h2>
 
+		A shader program is a small program that runs on the GPU, in parallel, for many vertices or fragments at once.
+		A vertex shader runs once per vertex. It transforms the vertex position and normal into world and screen space, 
+		and passes values such as position, normal and UV coordinates on as varyings. The rasterizer then turns triangles into 
+		fragments and interpolates those varyings across each triangle. A fragment shader runs once per fragment with the interpolated values 
+		and computes the final color. Lighting and material effects happen in the fragment shader, which uses the interpolated geometry together 
+		with uniforms such as light position, intensity, camera position and textures.
+
+		<br><br>
+
+		<b>Blinn-Phong</b> Blinn-Phong approximates how a surface looks under a point light as the sum of three terms: ambient light, which is a 
+		constant color so that no surface is fully black, and does not depend on geometry, diffuse light, which is brightness that depends on the
+		surface normal and the light direction, and specular light, swhich produces highlights where the surface mirrors the light into the scene 
+		camera
+
+		<br><br>
+
+		<div style="display: flex; flex-direction: column; align-items: center;">
+			<table style="width: 100%; text-align: center; border-collapse: collapse;">
+			  <tr>
+				<td style="text-align: center;">
+				  <img src="assets/part5_ambient.png" width="400px"/>
+				  <figcaption>Ambient</figcaption>
+				</td>
+				<td style="text-align: center;">
+				  <img src="assets/part5_phong_diffuse.png" width="400px"/>
+				  <figcaption>Diffuse</figcaption>
+				</td>
+			</tr>
+				<td style="text-align: center;">
+				  <img src="assets/part5_phong_specular.png" width="400px"/>
+				  <figcaption>Specular</figcaption>
+				</td>
+				<td style="text-align: center;">
+				  <img src="assets/part5_phong_full.png" width="400px"/>
+				  <figcaption>Full</figcaption>
+				</td>
+			  </tr>
+			</table>
+		</div>
+
+		
+		<br><br>
+		<b>Bump and Displacement Shaders</b>
+		<br><br>
+
+		<div style="display: flex; flex-direction: column; align-items: center;">
+			<table style="width: 100%; text-align: center; border-collapse: collapse;">
+			  <tr>
+				<td style="text-align: center;">
+				  <img src="assets/part5_bump16.png" width="400px"/>
+				  <figcaption>Bump - 16px resolution</figcaption>
+				</td>
+				<td style="text-align: center;">
+				  <img src="assets/part5_displacement16.png" width="400px"/>
+				  <figcaption>Displacement - 16px resolution</figcaption>
+				</td>
+			</tr>
+				<td style="text-align: center;">
+				  <img src="assets/part5_bump128.png" width="400px"/>
+				  <figcaption>Bump - 128px resolution</figcaption>
+				</td>
+				<td style="text-align: center;">
+				  <img src="assets/part5_displacement128.png" width="400px"/>
+				  <figcaption>Displacement - 128px resolution</figcaption>
+				</td>
+			  </tr>
+			</table>
+		</div>
+
+		<br><br>
+		<b>Mirror</b>
+		<br><br>
+
+		<div style="display: flex; flex-direction: column; align-items: center;">
+			<table style="width: 100%; text-align: center; border-collapse: collapse;">
+			  <tr>
+				<td style="text-align: center;">
+				  <img src="assets/part5_mirror.png" width="400px"/>
+				</td>
+			  </tr>
+			</table>
+		</div>
+
+
 		<h2>AI Acknowledgement</h2>
-		I used AI to help write code and understand the concepts for the write up
+		I used AI to help write code and understand the concepts for the write up, primarily for Parts 4 and 5 in the write up.
 
 	</body>
 </html>
